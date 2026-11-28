@@ -295,7 +295,7 @@ function captions(){
 }
 
 /* ---------- 状态 ---------- */
-const DEF={yaw:-Math.PI/6,pitch:-0.52,dist:4.1,target:[-0.574,-1.512,0.080]};
+const DEF={yaw:-28*Math.PI/180,pitch:-0.55,dist:3.1,target:[-0.10,-1.25,-0.44]};
 const st={yaw:DEF.yaw,pitch:DEF.pitch,dist:DEF.dist,target:DEF.target.slice(),
   play:true,cube:true,normal:true,anaglyph:false,step:-1,phase:0,autoRotate:false};
 const caption=$('caption'),stepbar=$('stepbar');
@@ -458,12 +458,12 @@ function drawScene(eye,shift){
     if(st.step<0||st.step<=1){
       label(project(G.P0,cam),`i ${G.iDeg.toFixed(1)}°  r ${G.rDeg.toFixed(1)}°`,-88,-27,'B');
     }
-    [[B,C,Cp,'① BCC′'],[D,C,Cp,'② DCC′'],[B,C,D,'③ BCD'],[B,Cp,D,'斜面 BC′D']].forEach(f=>{
+    [[B,C,Cp,'① BCC′',10,-6],[D,C,Cp,'② DCC′',12,6],[B,C,D,'③ BCD',-16,-8],[B,Cp,D,'斜面 BC′D',-4,16]].forEach(f=>{
       const p=V.mul(V.add(V.add(f[0],f[1]),f[2]),1/3);
       const q=project(p,cam);
       ctx.save();ctx.font='10.5px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
       ctx.fillStyle=f[3][0]==='斜'?'#0369a1':'#475569';
-      ctx.fillText(f[3],q.x,q.y);ctx.restore();
+      ctx.fillText(f[3],q.x+(f[4]||0),q.y+(f[5]||0));ctx.restore();
     });
   }
 }
