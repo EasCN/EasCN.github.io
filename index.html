@@ -128,7 +128,7 @@
     <div class="empty" id="noMatchPicked" hidden>没有匹配的文件</div>
   </div>
 
-  <p class="hint"><span>点击条目会在新标签页打开；部署在 GitHub Pages 时会自动读取仓库目录，本地打开时使用内置列表。</span><span><kbd>Esc</kbd> 清空搜索</span></p>
+  <p class="hint"><span>点击条目会在新标签页打开；会自动读取 EasCN.github.io 仓库目录（本地打开时点击会跳转到线上页面），失败时退回内置列表。加 <code>?refresh=1</code> 可强制刷新缓存。</span><span><kbd>Esc</kbd> 清空搜索</span></p>
 </div>
 <div class="toast" id="toast" role="status"></div>
 
@@ -137,6 +137,8 @@
 "use strict";
 // 与本页同目录的文件，直接相对链接打开，不依赖浏览器目录权限
 const LOCAL = ['2048.html', 'prism-light-path-3d.html'];
+// 本地 file:// 打开时，从这个仓库自动拉取文件列表（点击打开线上 Pages 链接）
+const LOCAL_REPO = { owner:'EasCN', repo:'EasCN.github.io' };
 const urlCache = new Map();
 const $ = id => document.getElementById(id);
 const isHTML = f => /\.(html?|htm)$/i.test(f.name);
@@ -249,39 +251,49 @@ function renderFallback(){
 }
 renderFallback();
 
-/* ---------- GitHub Pages：自动列出仓库目录里的 HTML ---------- */
-async function tryGithubPages(){
-  const host=location.hostname.toLowerCase();
-  if(!host.endsWith('.github.io')) return;   // 本地文件 / 自定义域名沿用内置列表
-  const owner=host.split('.')[0];
-  const segs=location.pathname.split('/').filter(Boolean);
-  const isUserSite=segs.length===0 || segs[0].toLowerCase()===owner.toLowerCase();
-  const repo=isUserSite ? owner+'.github.io' : segs[0];
-  const dir=(isUserSite ? (segs[0] && segs[0].toLowerCase()===owner.toLowerCase() ? segs.slice(1) : segs) : segs.slice(1)).join('/');
-  const cacheKey='ghfiles:'+owner+'/'+repo+'/'+dir;
+/* ---------- GitHub：自动列出仓库目录里的 HTML ---------- */
+async function fetchRepoFiles(owner, repo, dir, base, cacheKey, label){
   let cached=null;
-  try{ cached=sessionStorage.getItem(cacheKey); }catch(e){}
-  if(cached){
-    try{ const arr=JSON.parse(cached); if(Array.isArray(arr)){ renderLocal(arr,'GitHub 自动识别'); return; } }catch(e){}
+  try{ cached=localStorage.getItem(cacheKey); }catch(e){}
+  const force=/(?:^|[?&])refresh=1(?:&|$)/.test(location.search);
+  if(cached && !force){
+    try{ const arr=JSON.parse(cached); if(Array.isArray(arr)){ renderLocal(arr,label); return; } }catch(e){}
   }
   const api='https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo)+'/contents/'+dir.split('/').map(encodeURIComponent).join('/');
   try{
     const res=await fetch(api,{headers:{'Accept':'application/vnd.github+json'}});
     if(!res.ok) throw new Error('HTTP '+res.status);
     const data=await res.json();
-    const base=isUserSite ? location.origin+'/' : location.origin+'/'+repo+'/';
     const items=data.filter(x=>x.type==='file' && /\.(html?|htm)$/i.test(x.name) && x.name.toLowerCase()!=='index.html')
       .map(x=>({name:x.name,path:x.path,url:new URL(encodeURI(x.path),base).href}))
       .sort((a,b)=>a.path.localeCompare(b.path));
     if(!items.length) throw new Error('empty');
-    try{ sessionStorage.setItem(cacheKey,JSON.stringify(items)); }catch(e){}
-    renderLocal(items,'GitHub 自动识别');
+    try{ localStorage.setItem(cacheKey,JSON.stringify(items)); }catch(e){}
+    renderLocal(items,label);
   }catch(err){
     renderFallback();
     toast('自动识别失败，已使用内置列表');
   }
 }
-tryGithubPages();
+async function tryGithub(){
+  const host=location.hostname.toLowerCase();
+  const label='GitHub 自动识别';
+  if(host.endsWith('.github.io')){
+    // 部署在 GitHub Pages：按当前站点/路径推断仓库
+    const owner=host.split('.')[0];
+    const segs=location.pathname.split('/').filter(Boolean);
+    const isUserSite=segs.length===0 || segs[0].toLowerCase()===owner.toLowerCase();
+    const repo=isUserSite ? owner+'.github.io' : segs[0];
+    const dir=(isUserSite ? (segs[0] && segs[0].toLowerCase()===owner.toLowerCase() ? segs.slice(1) : segs) : segs.slice(1)).join('/');
+    const base=isUserSite ? location.origin+'/' : location.origin+'/'+repo+'/';
+    return fetchRepoFiles(owner,repo,dir,base,'ghfiles:'+owner+'/'+repo+'/'+dir,label);
+  }
+  // 本地 file:// 打开：读取固定仓库，点击条目打开线上 Pages 链接
+  const {owner,repo}=LOCAL_REPO;
+  const base='https://'+owner.toLowerCase()+'.github.io/';
+  return fetchRepoFiles(owner,repo,'',base,'ghfiles:'+owner+'/'+repo+'/',label);
+}
+tryGithub();
 
 /* ---------- 选择文件夹按钮 ---------- */
 const dirInput=$('dir');
