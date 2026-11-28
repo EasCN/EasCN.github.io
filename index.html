@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本地 HTML 导航</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --text:#1f2430; --muted:#6b7280;
+    --line:#e5e7eb; --accent:#4f46e5; --soft:#eef2ff;
+    --shadow:0 1px 3px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.035);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; color:var(--text);
+    background:
+      radial-gradient(900px 420px at 12% -10%,#eef2ff 0%,transparent 62%),
+      linear-gradient(180deg,#fafbfd 0%,var(--bg) 55%,#f2f4f8 100%);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+  }
+  .wrap{max-width:860px;margin:0 auto;padding:46px 20px 80px}
+  .head{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+  .mark{
+    width:44px;height:44px;flex:none;border-radius:13px;display:grid;place-items:center;
+    background:linear-gradient(145deg,#6366f1,#4338ca);color:#fff;
+    font-size:18px;font-weight:800;letter-spacing:-.04em;
+    box-shadow:0 6px 16px rgba(79,70,229,.24)
+  }
+  h1{font-size:24px;margin:0 0 2px;letter-spacing:-.02em}
+  .sub{color:var(--muted);margin:0;font-size:13px}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:24px;
+    padding:8px;border:1px dashed transparent;border-radius:15px;transition:background .18s,border-color .18s}
+  .bar.dragover{background:var(--soft);border-color:#a5b4fc}
+  button{
+    border:0;cursor:pointer;background:var(--accent);color:#fff;
+    padding:10px 16px;border-radius:9px;font-size:14px;font-weight:600;
+    box-shadow:0 1px 2px rgba(79,70,229,.25);transition:filter .15s,transform .15s;
+  }
+  button:hover{filter:brightness(1.06)}
+  button:active{transform:translateY(1px)}
+  input[type=search]{
+    flex:1;min-width:200px;padding:10px 14px;border:1px solid var(--line);
+    border-radius:9px;background:var(--card);font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s;
+  }
+  input[type=search]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+  kbd{
+    font:11px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--muted);
+    background:#fff;border:1px solid var(--line);border-bottom-width:2px;
+    border-radius:5px;padding:1px 5px;white-space:nowrap
+  }
+  .keyhint{color:var(--muted);font-size:12px;white-space:nowrap}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    overflow:hidden;box-shadow:var(--shadow);
+  }
+  .card h2{
+    font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);
+    margin:0;padding:13px 18px;border-bottom:1px solid var(--line);background:#fafbfc;
+    display:flex;align-items:center;gap:8px
+  }
+  .count{
+    font-size:11px;letter-spacing:0;text-transform:none;color:var(--accent);
+    background:var(--soft);border-radius:20px;padding:1px 8px
+  }
+  ul{list-style:none;margin:0;padding:0}
+  li a{
+    display:flex;align-items:center;gap:12px;padding:12px 18px;
+    text-decoration:none;color:var(--text);border-bottom:1px solid #f0f1f3;
+    transition:background .15s,padding-left .15s
+  }
+  li:last-child a{border-bottom:0}
+  li a:hover,li a:focus-visible{background:var(--soft);padding-left:22px;outline:none}
+  .ico{
+    width:30px;height:30px;flex:0 0 30px;border-radius:8px;
+    background:linear-gradient(145deg,#eef2ff,#e0e7ff);
+    color:var(--accent);display:grid;place-items:center;font-size:11px;font-weight:700;
+  }
+  .name{font-weight:600;word-break:break-all}
+  .path{
+    color:var(--muted);font-size:12px;margin-left:auto;text-align:right;
+    max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .empty{padding:26px 18px;color:var(--muted);text-align:center;font-size:13px}
+  #picked{max-height:46vh;overflow-y:auto}
+  .hint{margin-top:18px;color:var(--muted);font-size:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,12px);
+    background:#1f2430;color:#fff;font-size:12.5px;padding:9px 15px;border-radius:10px;
+    box-shadow:0 8px 24px rgba(15,23,42,.22);opacity:0;pointer-events:none;
+    transition:opacity .2s,transform .2s;z-index:9;max-width:80vw;text-align:center
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:560px){
+    .wrap{padding:28px 14px 60px}
+    h1{font-size:21px}
+    li a{flex-wrap:wrap;gap:8px}
+    .path{margin-left:38px;max-width:100%;text-align:left}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div class="mark">H</div>
+    <div>
+      <h1>本地 HTML 导航</h1>
+      <p class="sub">选择一个文件夹，快速打开里面的 HTML 文件。</p>
+    </div>
+  </header>
+
+  <div class="bar" id="dropzone">
+    <button id="pick">选择文件夹</button>
+    <input type="file" id="dir" webkitdirectory multiple hidden>
+    <input type="search" id="q" placeholder="搜索文件名或路径…" autocomplete="off">
+    <span class="keyhint"><kbd>/</kbd> 搜索 · <kbd>Enter</kbd> 打开首项</span>
+  </div>
+
+  <div class="card">
+    <h2><span id="localLabel">当前目录</span> <span class="count" id="countLocal"></span></h2>
+    <ul id="local"></ul>
+    <div class="empty" id="noMatchLocal" hidden>没有匹配的文件</div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h2 id="title2">所选文件夹 <span class="count" id="countPicked"></span></h2>
+    <ul id="picked"><li class="empty">还没有选择文件夹 · 也可以直接把文件夹拖进来</li></ul>
+    <div class="empty" id="noMatchPicked" hidden>没有匹配的文件</div>
+  </div>
+
+  <p class="hint"><span>点击条目会在新标签页打开；部署在 GitHub Pages 时会自动读取仓库目录，本地打开时使用内置列表。</span><span><kbd>Esc</kbd> 清空搜索</span></p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+// 与本页同目录的文件，直接相对链接打开，不依赖浏览器目录权限
+const LOCAL = ['2048.html', 'prism-light-path-3d.html'];
+const urlCache = new Map();
+const $ = id => document.getElementById(id);
+const isHTML = f => /\.(html?|htm)$/i.test(f.name);
+let toastTimer = 0;
+
+function toast(msg){
+  const el=$('toast'); el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),2400);
+}
+
+function makeRow(name, path, onClick){
+  const li = document.createElement('li'); li.className='row';
+  const a = document.createElement('a');
+  a.href = '#'; a.title = path;
+  a.addEventListener('click', e => { e.preventDefault(); onClick(); });
+  a.innerHTML = '<span class="ico">H</span><span class="name"></span><span class="path"></span>';
+  a.querySelector('.name').textContent = name;
+  a.querySelector('.path').textContent = path;
+  li.appendChild(a);
+  li._search = (name + ' ' + path).toLowerCase();
+  return li;
+}
+
+/* ---------- 搜索 / 计数 ---------- */
+function applyFilter(){
+  const q = $('q').value.trim().toLowerCase();
+  [['local','noMatchLocal'],['picked','noMatchPicked']].forEach(([listId,noId])=>{
+    const list=$(listId); let shown=0;
+    list.querySelectorAll('li.row').forEach(li=>{
+      const hit = !q || li._search.includes(q);
+      li.hidden = !hit;
+      if(hit) shown++;
+    });
+    $(noId).hidden = !(q && shown===0 && list.querySelectorAll('li.row').length>0);
+  });
+}
+function updateCounts(){
+  $('countLocal').textContent = $('local').querySelectorAll('li.row').length + ' 个文件';
+  $('countPicked').textContent = $('picked').querySelectorAll('li.row').length + ' 个文件';
+}
+
+/* ---------- 打开 ---------- */
+function openBlob(key, file){
+  let url = urlCache.get(key);
+  if(!url){
+    const blob = file.type ? file : new Blob([file], { type:'text/html' });
+    url = URL.createObjectURL(blob);
+    urlCache.set(key, url);
+  }
+  if(!window.open(url, '_blank')) toast('浏览器拦截了新标签页，请允许弹出窗口后重试');
+}
+function releaseBlobs(){ urlCache.forEach(url=>URL.revokeObjectURL(url)); urlCache.clear(); }
+
+/* ---------- 递归读取拖入的目录（Chromium 系 webkitGetAsEntry） ---------- */
+function walkEntry(entry, out, prefix){
+  return new Promise(resolve=>{
+    if(entry.isFile){
+      entry.file(f=>{ out.push({file:f, key:prefix+entry.name}); resolve(); }, ()=>resolve());
+      return;
+    }
+    if(!entry.isDirectory){ resolve(); return; }
+    const reader=entry.createReader(), children=[];
+    const readBatch=()=>reader.readEntries(async batch=>{
+      if(!batch.length){
+        for(const child of children) await walkEntry(child,out,prefix+entry.name+'/');
+        resolve(); return;
+      }
+      children.push(...batch); readBatch();
+    }, ()=>resolve());
+    readBatch();
+  });
+}
+async function collectDrop(dt){
+  const entries=[...dt.items].map(it=>it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+  if(entries.length && entries.some(e=>e.isDirectory)){
+    const out=[];
+    for(const entry of entries) await walkEntry(entry,out,'');
+    return out.filter(x=>isHTML(x.file));
+  }
+  return [...dt.files].filter(isHTML).map(f=>({file:f,key:f.name}));
+}
+
+/* ---------- 渲染 ---------- */
+function renderPicked(items, label){
+  releaseBlobs();
+  const ul=$('picked'); ul.innerHTML='';
+  $('title2').firstChild.textContent = (label||'所选文件夹') + ' ';
+  if(!items.length){
+    ul.innerHTML='<li class="empty">该文件夹里没有 HTML 文件</li>';
+    updateCounts(); applyFilter(); return;
+  }
+  items.sort((a,b)=>a.key.localeCompare(b.key));
+  items.forEach(item=>{
+    ul.appendChild(makeRow(item.file.name, item.key, ()=>openBlob(item.key,item.file)));
+  });
+  updateCounts(); applyFilter();
+}
+
+/* ---------- 本地列表 ---------- */
+function renderLocal(items, label){
+  const ul=$('local'); ul.innerHTML='';
+  $('localLabel').textContent = label || '当前目录';
+  items.forEach(item=>ul.appendChild(makeRow(item.name,item.path,()=>{
+    window.open(item.url,'_blank') || toast('浏览器拦截了新标签页，请允许弹出窗口后重试');
+  })));
+  updateCounts(); applyFilter();
+}
+function renderFallback(){
+  renderLocal(LOCAL.map(f=>({name:f,path:'当前目录',url:encodeURI(f)})), '当前目录');
+}
+renderFallback();
+
+/* ---------- GitHub Pages：自动列出仓库目录里的 HTML ---------- */
+async function tryGithubPages(){
+  const host=location.hostname.toLowerCase();
+  if(!host.endsWith('.github.io')) return;   // 本地文件 / 自定义域名沿用内置列表
+  const owner=host.split('.')[0];
+  const segs=location.pathname.split('/').filter(Boolean);
+  const isUserSite=segs.length===0 || segs[0].toLowerCase()===owner.toLowerCase();
+  const repo=isUserSite ? owner+'.github.io' : segs[0];
+  const dir=(isUserSite ? (segs[0] && segs[0].toLowerCase()===owner.toLowerCase() ? segs.slice(1) : segs) : segs.slice(1)).join('/');
+  const cacheKey='ghfiles:'+owner+'/'+repo+'/'+dir;
+  let cached=null;
+  try{ cached=sessionStorage.getItem(cacheKey); }catch(e){}
+  if(cached){
+    try{ const arr=JSON.parse(cached); if(Array.isArray(arr)){ renderLocal(arr,'GitHub 自动识别'); return; } }catch(e){}
+  }
+  const api='https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo)+'/contents/'+dir.split('/').map(encodeURIComponent).join('/');
+  try{
+    const res=await fetch(api,{headers:{'Accept':'application/vnd.github+json'}});
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const data=await res.json();
+    const base=isUserSite ? location.origin+'/' : location.origin+'/'+repo+'/';
+    const items=data.filter(x=>x.type==='file' && /\.(html?|htm)$/i.test(x.name) && x.name.toLowerCase()!=='index.html')
+      .map(x=>({name:x.name,path:x.path,url:new URL(encodeURI(x.path),base).href}))
+      .sort((a,b)=>a.path.localeCompare(b.path));
+    if(!items.length) throw new Error('empty');
+    try{ sessionStorage.setItem(cacheKey,JSON.stringify(items)); }catch(e){}
+    renderLocal(items,'GitHub 自动识别');
+  }catch(err){
+    renderFallback();
+    toast('自动识别失败，已使用内置列表');
+  }
+}
+tryGithubPages();
+
+/* ---------- 选择文件夹按钮 ---------- */
+const dirInput=$('dir');
+$('pick').addEventListener('click',()=>{ dirInput.value=''; dirInput.click(); });
+dirInput.addEventListener('change',e=>{
+  const files=[...e.target.files].filter(isHTML);
+  renderPicked(files.map(f=>({file:f,key:f.webkitRelativePath||f.name})), '所选文件夹');
+});
+
+/* ---------- 拖放 ---------- */
+const zone=$('dropzone');
+const hasFiles=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+document.addEventListener('dragover',e=>{
+  if(!hasFiles(e))return;
+  e.preventDefault(); zone.classList.add('dragover');
+});
+document.addEventListener('dragleave',e=>{ if(!e.relatedTarget) zone.classList.remove('dragover'); });
+document.addEventListener('drop',async e=>{
+  if(!hasFiles(e))return;
+  e.preventDefault(); zone.classList.remove('dragover');
+  const items=await collectDrop(e.dataTransfer);
+  renderPicked(items,items.length?'拖入的文件':'所选文件夹');
+  if(!items.length) toast('没有找到 HTML 文件');
+});
+
+/* ---------- 键盘 ---------- */
+const q=$('q');
+function firstVisibleRow(){
+  return [...document.querySelectorAll('li.row')].find(li=>!li.hidden);
+}
+document.addEventListener('keydown',e=>{
+  const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  if(((e.key==='/' && !inField) || ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k'))){
+    e.preventDefault(); q.focus(); q.select(); return;
+  }
+  if(e.key==='Escape' && (document.activeElement===q || q.value)){
+    q.value=''; applyFilter(); q.blur(); return;
+  }
+  if(e.key==='Enter' && document.activeElement===q){
+    e.preventDefault();
+    const row=firstVisibleRow();
+    if(row) row.querySelector('a').click(); else toast('没有可打开的文件');
+  }
+});
+q.addEventListener('input',applyFilter);
+})();
+</script>
+</body>
+</html>

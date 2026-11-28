@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>立体光路演示 · 直角四面体棱镜</title>
+<style>
+  :root{
+    --bg:#eef2f7; --card:#ffffff; --ink:#1e293b; --muted:#64748b;
+    --line:#dbe3ec; --accent:#2563eb; --red:#dc2626; --amber:#ea580c;
+    --green:#059669; --violet:#7c3aed;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink); overflow:hidden;
+  }
+  .app{display:flex;height:100vh;width:100vw}
+  .panel{
+    width:352px;flex:none;height:100%;overflow-y:auto;background:var(--card);
+    box-shadow:2px 0 18px rgba(30,41,59,.10);padding:22px 20px 30px;z-index:2;
+  }
+  .panel h1{font-size:19px;margin:0 0 4px;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+  .badge{font-size:10px;letter-spacing:.06em;background:linear-gradient(135deg,#3b82f6,#4338ca);
+    color:#fff;padding:2px 7px;border-radius:20px;font-weight:600;white-space:nowrap}
+  .panel .sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+  .qtext{font-size:13px;line-height:1.75;background:#f8fafc;border:1px solid var(--line);
+    border-left:3px solid #c7d2fe;border-radius:10px;padding:12px 13px;color:#334155}
+  .qtext .opts{margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+  .qtext .opts span{white-space:nowrap}
+  .sect{margin-top:20px}
+  .sect h2{font-size:14px;margin:0 0 10px;color:var(--accent);
+    display:flex;align-items:center;gap:7px}
+  .sect h2::before{content:"";width:4px;height:14px;border-radius:2px;background:var(--accent)}
+  .ctrl{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+  .ctrl .row{display:flex;align-items:center;gap:10px}
+  .ctrl label{font-size:12px;color:#475569;white-space:nowrap}
+  .ctrl output{font-weight:700;color:var(--accent);font-size:13px;
+    font-variant-numeric:tabular-nums;min-width:34px;text-align:right}
+  input[type=range]{flex:1;min-width:90px;accent-color:var(--accent);cursor:pointer}
+  .presets{display:flex;gap:6px;margin-top:9px}
+  .presets button{padding:3px 10px;font-size:11px;border-radius:6px}
+  .presets button.on{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8}
+  .smallnote{font-size:11px;color:var(--muted);line-height:1.55;margin-top:8px}
+  .step{display:flex;gap:9px;margin-bottom:9px;font-size:12.5px;line-height:1.6;color:#475569;
+    padding:4px 6px;margin-left:-6px;border-radius:8px;transition:background .18s}
+  .step b{flex:none;width:20px;height:20px;border-radius:50%;background:#e0e7ff;color:#3730a3;
+    font-size:11px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .step.active{color:#0f172a;font-weight:600;background:#eff6ff}
+  .step.active b{background:var(--accent);color:#fff}
+  .formula{font-family:"Cambria Math",Georgia,serif;background:#f1f5f9;border-radius:7px;
+    padding:7px 9px;margin:6px 0;font-size:12.5px;color:#334155}
+  .answer{margin-top:18px;border:1px solid #a7f3d0;background:linear-gradient(135deg,#ecfdf5,#f0fdf4);
+    border-radius:10px;padding:12px 13px 12px 39px;font-size:13px;line-height:1.7;color:#065f46;position:relative}
+  .answer::before{content:"✓";position:absolute;left:12px;top:12px;width:20px;height:20px;
+    border-radius:50%;background:#10b981;color:#fff;display:grid;place-items:center;
+    font-size:12px;font-weight:700}
+  .answer .big{font-size:17px;font-weight:700;color:#047857}
+  .check{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:11.5px}
+  .check div{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed #e8edf3}
+  .check div:last-child{border-bottom:0}
+  .check .k{color:var(--muted);white-space:nowrap}
+  .check .v{font-variant-numeric:tabular-nums;text-align:right;word-break:break-all}
+  .check .v.ok{color:var(--green);font-weight:700}
+  .note{font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:10px}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:11.5px;color:#475569;margin-top:8px}
+  .legend i{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+  .stage{flex:1;position:relative;min-width:0;overflow:hidden}
+  canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  .toolbar{
+    position:absolute;top:14px;left:50%;transform:translateX(-50%);
+    display:flex;gap:6px;flex-wrap:wrap;justify-content:center;
+    background:rgba(255,255,255,.88);backdrop-filter:blur(8px);
+    border:1px solid var(--line);border-radius:12px;padding:7px 9px;
+    box-shadow:0 4px 16px rgba(15,23,42,.08);max-width:calc(100% - 32px)
+  }
+  button{
+    font:inherit;font-size:12px;color:#334155;background:#fff;border:1px solid var(--line);
+    border-radius:8px;padding:6px 10px;cursor:pointer;transition:.15s;white-space:nowrap
+  }
+  button:hover{border-color:#93c5fd;background:#eff6ff;color:#1d4ed8}
+  button.on{background:var(--accent);border-color:var(--accent);color:#fff;
+    box-shadow:0 2px 8px rgba(37,99,235,.28)}
+  .sep{width:1px;background:var(--line);margin:2px 3px}
+  .hint{position:absolute;bottom:14px;left:16px;font-size:11.5px;color:#64748b;
+    background:rgba(255,255,255,.75);padding:5px 9px;border-radius:8px}
+  .chip{position:absolute;right:16px;bottom:14px;background:rgba(255,255,255,.9);
+    border:1px solid #a7f3d0;border-radius:10px;padding:7px 12px;font-size:12px;
+    color:#065f46;box-shadow:0 4px 14px rgba(6,95,70,.08);font-weight:600}
+  .caption{position:absolute;bottom:58px;left:50%;transform:translateX(-50%) translateY(4px);
+    background:rgba(15,23,42,.82);color:#f8fafc;font-size:12.5px;line-height:1.5;
+    padding:9px 14px;border-radius:10px;max-width:70%;text-align:center;
+    display:none;transition:opacity .2s,transform .2s}
+  .caption.show{display:block;opacity:1;transform:translateX(-50%) translateY(0)}
+  .stepbar{position:absolute;top:70px;left:50%;transform:translateX(-50%);display:none;
+    gap:6px;align-items:center;background:rgba(255,255,255,.9);border:1px solid var(--line);
+    border-radius:10px;padding:5px 8px;font-size:12px;color:#334155}
+  .stepbar.show{display:flex}
+  .toast{position:absolute;left:50%;bottom:104px;transform:translateX(-50%) translateY(8px);
+    background:#1e293b;color:#fff;font-size:12px;padding:7px 13px;border-radius:9px;
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  @media (max-width:820px){
+    .app{flex-direction:column}
+    .panel{width:100%;height:40%;box-shadow:0 2px 12px rgba(30,41,59,.1)}
+    .stage{height:60%}
+    .chip{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <h1>直角四面体棱镜 · 立体光路 <span class="badge">可交互</span></h1>
+    <div class="sub">拖动旋转 · 滚轮/双指缩放 · 方向键微调 · 数字键 1–6 分步</div>
+
+    <div class="qtext">
+      由表面镀银的玻璃立方体 ABCD–A′B′C′D′ 切去一角，得到直角体棱镜 C–BC′D。一束光沿平行于 AB 的方向射向斜面 BC′D，进入玻璃后经其余三个面反射，再从斜面 BC′D 射出。已知 n = 1.5，出射光线与 AB 的夹角为 θ，则：
+      <div class="opts">
+        <span>A. sinθ = 2/3</span><span>B. sinθ = 0.5</span>
+        <span>C. sinθ = 0</span><span>D. sinθ = √6/3</span>
+      </div>
+    </div>
+
+    <div class="sect">
+      <h2>折射率调节</h2>
+      <div class="ctrl">
+        <div class="row">
+          <label for="nRange">n =</label>
+          <input type="range" id="nRange" min="1.35" max="1.95" step="0.01" value="1.5">
+          <output id="nVal" for="nRange">1.50</output>
+        </div>
+        <div class="presets">
+          <button class="preset on" data-n="1.5">1.50</button>
+          <button class="preset" data-n="1.6">1.60</button>
+          <button class="preset" data-n="1.8">1.80</button>
+          <button class="preset" data-n="1.9">1.90</button>
+        </div>
+        <div class="smallnote">拖动滑块：玻璃内的折射角 r 与反射点会变化，但三次反射后的方向始终为 −v，出射光始终反向平行于 AB。</div>
+      </div>
+    </div>
+
+    <div class="sect">
+      <h2>光路分步解析</h2>
+      <div class="step" data-i="0"><b>1</b><div>入射光 ∥ AB，射向等边斜面 BC′D。入射角满足 cos i = 1/√3，故 i ≈ 54.7°。</div></div>
+      <div class="step" data-i="1"><b>2</b><div id="step2">折射入玻璃：sin r = sin i / n ≈ 0.544，r ≈ 33.0°，内部方向 v = (s, w, s)。</div></div>
+      <div class="step" data-i="2"><b>3</b><div>在镀银面 BCC′ 反射：y 分量反号。</div></div>
+      <div class="step" data-i="3"><b>4</b><div>在镀银面 DCC′ 反射：x 分量反号。</div></div>
+      <div class="step" data-i="4"><b>5</b><div>在镀银面 BCD 反射：z 分量反号。三个面两两垂直，构成角反射器，内部方向变为 −v。</div></div>
+      <div class="step" data-i="5"><b>6</b><div>回到斜面射出：由光路可逆，出射方向 = −入射方向，仍与 AB 平行（反向）。</div></div>
+      <div class="formula">n 只决定内部折射角 r，不改变最终出射方向，是本题的干扰条件。</div>
+    </div>
+
+    <div class="answer">
+      <div class="big">答案 C：sinθ = 0</div>
+      三个互相垂直的镀银面 = 三维角反射器。任意方向的光依次经三面反射后，方向必然整体反向：v → −v。再由折射光路可逆，出射光与入射光反向平行，故 θ = 0。
+    </div>
+
+    <div class="sect">
+      <h2>数值自检</h2>
+      <div class="check">
+        <div><span class="k">入射角 i</span><span class="v" id="readI"></span></div>
+        <div><span class="k">折射角 r</span><span class="v" id="readR"></span></div>
+        <div><span class="k">折射后 v</span><span class="v" id="readV"></span></div>
+        <div><span class="k">三次反射后 v₃</span><span class="v" id="readV3"></span></div>
+        <div><span class="k">|v₃ + v| 误差</span><span class="v ok" id="readErr"></span></div>
+        <div><span class="k">出射方向 / sinθ</span><span class="v ok" id="readTheta">−(0,1,0) / 0</span></div>
+      </div>
+    </div>
+
+    <div class="sect">
+      <h2>颜色图例</h2>
+      <div class="legend">
+        <span><i style="background:#dc2626"></i>入射光</span>
+        <span><i style="background:#ea580c"></i>玻璃内光路</span>
+        <span><i style="background:#059669"></i>出射光</span>
+        <span><i style="background:#7c3aed"></i>AB 参考线</span>
+        <span><i style="background:#64748b"></i>界面法线</span>
+      </div>
+      <div class="note">① ② ③ 为三次反射点；浅蓝色三角形是斜面 BC′D；银灰色三角形是三个镀银面。透明虚线为原立方体轮廓。</div>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <canvas id="scene"></canvas>
+    <div class="toolbar">
+      <button id="btnPlay">暂停光点</button>
+      <button id="btnCube" class="on">立方体</button>
+      <button id="btnNormal" class="on">法线</button>
+      <div class="sep"></div>
+      <button id="btnStep">分步演示</button>
+      <button id="btnAnaglyph">红蓝立体</button>
+      <button id="btnSpin">自动旋转</button>
+      <button id="btnShot">导出 PNG</button>
+      <button id="btnReset">重置视角</button>
+    </div>
+    <div class="stepbar" id="stepbar">
+      <button id="btnPrev">上一步</button>
+      <span id="stepLabel">第 1 / 6 步</span>
+      <button id="btnNext">下一步</button>
+      <button id="btnAll">全部显示</button>
+    </div>
+    <div class="hint">鼠标拖动旋转 · 滚轮/双指缩放 · 双击回到默认视角 · 空格暂停</div>
+    <div class="chip">出射光 ∥ −AB · sinθ = 0</div>
+    <div class="caption" id="caption"></div>
+    <div class="toast" id="toast"></div>
+  </main>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const cvs=$('scene'), ctx=cvs.getContext('2d');
+let W=1,H=1,DPR=1;
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  const r=cvs.getBoundingClientRect();
+  W=Math.max(1,r.width); H=Math.max(1,r.height);
+  cvs.width=Math.round(W*DPR); cvs.height=Math.round(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize',resize); resize();
+
+/* ---------- 向量工具 ---------- */
+const V={
+  add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],
+  sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
+  mul:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],
+  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+  len:a=>Math.hypot(a[0],a[1],a[2]),
+  norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l];}
+};
+
+/* ---------- 几何：立方体棱长为 1，C 为原点，其余顶点在负坐标一侧 ---------- */
+const A=[-1,-1,0], B=[-1,0,0], C=[0,0,0], D=[0,-1,0];
+const Ap=[-1,-1,-1], Bp=[-1,0,-1], Cp=[0,0,-1], Dp=[0,-1,-1];
+const cubeEdges=[[A,B],[B,C],[C,D],[D,A],[Ap,Bp],[Bp,Cp],[Cp,Dp],[Dp,Ap],
+                 [A,Ap],[B,Bp],[C,Cp],[D,Dp]];
+const faces=[
+  {pts:[B,C,D],kind:'mirror',name:'BCD'},
+  {pts:[B,C,Cp],kind:'mirror',name:'BCC′'},
+  {pts:[D,C,Cp],kind:'mirror',name:'DCC′'},
+  {pts:[B,Cp,D],kind:'incline',name:'BC′D'}
+];
+
+/* ---------- 按斯涅尔定律实时计算光路 ---------- */
+// 入射 u=(0,1,0) ∥ AB；斜面内法线 t=(1,1,1)/√3；入射点固定在斜面内
+const t=V.mul([1,1,1],1/Math.sqrt(3));
+const cosI=1/Math.sqrt(3), sinI=Math.sqrt(2/3);
+const P0=[-0.22,-0.50,-0.28];
+function advance(p,dir,dist){return V.add(p,V.mul(dir,dist));}
+function makeGeometry(nVal){
+  const sinR=sinI/nVal, cosR=Math.sqrt(Math.max(0,1-sinR*sinR));
+  // 折射方向：切向分量按 1/n 缩放，法向分量由 cos r 决定
+  const v=V.norm(V.add(V.mul([0,1,0],1/nVal),V.mul(t,cosR-cosI/nVal)));
+  const t1=-P0[1]/v[1];                       // 面 BCC′：y=0
+  const P1=advance(P0,v,t1);
+  const v1=[v[0],-v[1],v[2]];
+  const t2=-P1[0]/v1[0];                      // 面 DCC′：x=0
+  const P2=advance(P1,v1,t2);
+  const v2=[-v1[0],v1[1],v1[2]];
+  const t3=-P2[2]/v2[2];                      // 面 BCD：z=0
+  const P3=advance(P2,v2,t3);
+  const v3=[v2[0],v2[1],-v2[2]];              // 三次反射后 = −v
+  const t4=(-1-(P3[0]+P3[1]+P3[2]))/(v3[0]+v3[1]+v3[2]); // 回到斜面 x+y+z=−1
+  const P4=advance(P3,v3,t4);
+  const START=V.add(P0,[0,-1.15,0]);          // 入射段略向外延长，便于与出射段区分
+  const END=V.add(P4,[0,-1.05,0]);            // 出射方向 = −u，同样略向外延长
+  const path=[START,P0,P1,P2,P3,P4,END];
+  return {n:nVal,sinR,cosR,v,v1,v2,v3,P0,P1,P2,P3,P4,START,END,path,
+    iDeg:Math.acos(cosI)*180/Math.PI,rDeg:Math.asin(sinR)*180/Math.PI,
+    err:V.len(V.sub(v3,V.mul(v,-1)))};
+}
+let G=makeGeometry(1.5);
+const segColors=['#dc2626','#ea580c','#ea580c','#ea580c','#ea580c','#059669'];
+const labels=[
+  {p:A,t:'A',dx:-14,dy:-14},{p:B,t:'B',dx:9,dy:-15},{p:C,t:'C',dx:10,dy:2},
+  {p:D,t:'D',dx:-18,dy:-6},{p:Ap,t:'A′',dx:-19,dy:9},{p:Bp,t:'B′',dx:9,dy:6},
+  {p:Cp,t:'C′',dx:-2,dy:18},{p:Dp,t:'D′',dx:-20,dy:9}
+];
+function captions(){
+  return [
+    `入射光沿 +y 方向（∥ AB），以 i ≈ ${G.iDeg.toFixed(1)}° 射向斜面 BC′D。`,
+    `n = ${G.n.toFixed(2)}：sin r = sin i / n，r ≈ ${G.rDeg.toFixed(1)}°，方向 v。`,
+    '第①次反射：面 BCC′（y = 0），y 分量反号。',
+    '第②次反射：面 DCC′（x = 0），x 分量反号。',
+    '第③次反射：面 BCD（z = 0），z 分量反号；内部方向变为 −v。',
+    '从斜面射出：光路可逆，出射光 = −入射光，仍 ∥ AB，故 θ = 0。'
+  ];
+}
+
+/* ---------- 状态 ---------- */
+const DEF={yaw:-Math.PI/6,pitch:-0.52,dist:4.1,target:[-0.60,-1.29,0.03]};
+const st={yaw:DEF.yaw,pitch:DEF.pitch,dist:DEF.dist,target:DEF.target.slice(),
+  play:true,cube:true,normal:true,anaglyph:false,step:-1,phase:0,autoRotate:false};
+const caption=$('caption'),stepbar=$('stepbar');
+
+/* ---------- 相机与投影 ---------- */
+function basis(shift){
+  const cp=Math.cos(st.pitch), sp=Math.sin(st.pitch);
+  const off=[st.dist*cp*Math.cos(st.yaw),st.dist*cp*Math.sin(st.yaw),st.dist*sp];
+  let cam=V.add(st.target,off);
+  const f=V.norm(V.sub(st.target,cam));
+  const r=V.norm(V.cross(f,[0,0,1]));
+  const u=V.cross(r,f);
+  if(shift)cam=V.add(cam,V.mul(r,shift));
+  return {cam,f,r,u};
+}
+function project(p,cam){
+  const d=V.sub(p,cam.cam);
+  const X=V.dot(d,cam.r), Y=V.dot(d,cam.u), Z=V.dot(d,cam.f);
+  const focal=Math.min(W,H)*1.42;
+  const k=focal/Math.max(Z,.12);
+  return {x:W/2+X*k,y:H/2-Y*k,z:Z};
+}
+function hex2rgb(h){h=h.replace('#','');return[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
+function color(h,a,eye){
+  const [r,g,b]=hex2rgb(h);
+  if(eye==='L')return `rgba(${r},0,0,${a})`;
+  if(eye==='R')return `rgba(0,${g},${b},${a})`;
+  return `rgba(${r},${g},${b},${a})`;
+}
+function drawPolygon(cam,pts,fill,stroke,lw){
+  const q=pts.map(p=>project(p,cam));
+  ctx.beginPath();ctx.moveTo(q[0].x,q[0].y);
+  for(let i=1;i<q.length;i++)ctx.lineTo(q[i].x,q[i].y);
+  ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||1;ctx.stroke();}
+}
+function drawLine(a2,b2,style,w,dash){
+  ctx.save();ctx.beginPath();ctx.moveTo(a2.x,a2.y);ctx.lineTo(b2.x,b2.y);
+  ctx.strokeStyle=style;ctx.lineWidth=w||2;ctx.setLineDash(dash||[]);
+  ctx.lineCap='round';ctx.stroke();ctx.restore();
+}
+function arrow(a2,b2,style,w){
+  const dx=b2.x-a2.x,dy=b2.y-a2.y,L=Math.hypot(dx,dy)||1;
+  const ux=dx/L,uy=dy/L, px=-uy,py=ux;
+  const s=Math.min(9,Math.max(5,L*0.09));
+  ctx.beginPath();
+  ctx.moveTo(b2.x,b2.y);
+  ctx.lineTo(b2.x-ux*s+px*s*.55,b2.y-uy*s+py*s*.55);
+  ctx.lineTo(b2.x-ux*s-px*s*.55,b2.y-uy*s-py*s*.55);
+  ctx.closePath();ctx.fillStyle=style;ctx.fill();
+}
+function drawDot(p2,r,style,glow){
+  ctx.save();
+  if(glow){ctx.shadowBlur=14;ctx.shadowColor=style;}
+  ctx.beginPath();ctx.arc(p2.x,p2.y,r,0,Math.PI*2);ctx.fillStyle=style;ctx.fill();
+  ctx.restore();
+}
+function badge(p2,text,bg){
+  ctx.save();
+  ctx.beginPath();ctx.arc(p2.x,p2.y,10,0,Math.PI*2);
+  ctx.fillStyle=bg;ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(text,p2.x,p2.y+.5);ctx.restore();
+}
+function label(p2,text,dx,dy,eye,ink){
+  ctx.save();ctx.font='bold 12px "Microsoft YaHei",sans-serif';
+  const tw=ctx.measureText(text).width;
+  ctx.fillStyle=color('#ffffff',.88,eye);
+  ctx.beginPath();ctx.roundRect(p2.x+dx-4,p2.y+dy-9,tw+8,17,5);ctx.fill();
+  ctx.fillStyle=color(ink||'#1e293b',1,eye);ctx.textAlign='left';ctx.textBaseline='middle';
+  ctx.fillText(text,p2.x+dx,p2.y+dy);ctx.restore();
+}
+
+/* ---------- 场景绘制 ---------- */
+function drawScene(eye,shift){
+  const cam=basis(shift);
+  // 原立方体轮廓（虚线）
+  if(st.cube){
+    cubeEdges.forEach(e=>{
+      const a=project(e[0],cam),b=project(e[1],cam);
+      drawLine(a,b,color('#94a3b8',.55,eye),1.1,[5,5]);
+    });
+    cubeEdges.forEach(e=>{
+      const a=project(e[0],cam);drawDot(a,2,color('#94a3b8',.65,eye));
+    });
+  }
+  // 四个三角面（按视深排序）
+  const sorted=faces.slice().sort((p,q)=>{
+    const dp=p.pts.reduce((s,x)=>s+project(x,cam).z,0)/p.pts.length;
+    const dq=q.pts.reduce((s,x)=>s+project(x,cam).z,0)/q.pts.length;
+    return dq-dp;
+  });
+  sorted.forEach(f=>{
+    const incline=f.kind==='incline';
+    const fill=color(incline?'#7dd3fc':'#cbd5e1',.30,eye);
+    const stroke=color(incline?'#0284c7':'#64748b',incline?.95:.55,eye);
+    drawPolygon(cam,f.pts,fill,stroke,incline?2:1.2);
+  });
+  // AB 参考方向线
+  const a1=project([-1,-1.55,0],cam),a2=project([-1,0.85,0],cam);
+  drawLine(a1,a2,color('#7c3aed',.55,eye),1.4,[6,4]);
+  arrow(a1,a2,color('#7c3aed',.7,eye),1.4);
+  // 界面法线（入射点、出射点）
+  if(st.normal){
+    [[G.P0,-1],[G.P4,1]].forEach(([p])=>{
+      const q1=project(V.add(p,V.mul(t,-0.34)),cam);
+      const q2=project(V.add(p,V.mul(t,0.34)),cam);
+      drawLine(q1,q2,color('#64748b',.9,eye),1.5,[4,3]);
+    });
+  }
+  // 光路折线
+  const dim=st.step>=0;
+  for(let i=0;i<6;i++){
+    const a=project(G.path[i],cam),b=project(G.path[i+1],cam);
+    const active=!dim||st.step===i;
+    const c=segColors[i];
+    ctx.save();
+    if(active){ctx.shadowBlur=12;ctx.shadowColor=c;}
+    drawLine(a,b,color(c,active?1:.20,eye),active?((i===0||i===5)?3.8:3.2):2,[]);
+    ctx.restore();
+    if(active){
+      const mx={x:a.x+(b.x-a.x)*.58,y:a.y+(b.y-a.y)*.58};
+      const tip={x:a.x+(b.x-a.x)*.72,y:a.y+(b.y-a.y)*.72};
+      arrow(mx,tip,color(c,1,eye),1);
+    }
+  }
+  // 入射 / 出射末端箭头：两条反向平行的光线一眼可辨
+  [[G.START,G.P0,'#dc2626'],[G.P4,G.END,'#059669']].forEach(([a3,b3,c])=>{
+    const pa=project(a3,cam),pb=project(b3,cam);
+    const m1={x:pa.x+(pb.x-pa.x)*.80,y:pa.y+(pb.y-pa.y)*.80};
+    const m2={x:pa.x+(pb.x-pa.x)*.94,y:pa.y+(pb.y-pa.y)*.94};
+    arrow(m1,m2,color(c,.95,eye),1.2);
+  });
+  // 关键点
+  [G.P0,G.P4].forEach(p=>drawDot(project(p,cam),4.2,color('#0f172a',.9,eye)));
+  const badgeColors=['#dc2626','#ea580c','#ea580c'];
+  [G.P1,G.P2,G.P3].forEach((p,i)=>badge(project(p,cam),String(i+1),badgeColors[i]));
+  // 运动光点
+  if(st.play && !st.anaglyph){
+    const lens=G.path.slice(0,-1).map((p,i)=>V.len(V.sub(G.path[i+1],p)));
+    const total=lens.reduce((a,b)=>a+b,0);
+    let d=(st.phase%1)*total;
+    for(let i=0;i<6;i++){
+      if(d<=lens[i]){
+        const q=V.add(G.path[i],V.mul(V.norm(V.sub(G.path[i+1],G.path[i])),d));
+        drawDot(project(q,cam),5.5,'#fef08a',true);break;
+      }
+      d-=lens[i];
+    }
+  }
+  // 顶点文字与读数（红蓝模式不画文字）
+  if(!st.anaglyph){
+    labels.forEach(l=>label(project(l.p,cam),l.t,l.dx,l.dy,eye));
+    const cAB=project([-1,0.85,0],cam);
+    ctx.save();ctx.font='12px sans-serif';ctx.fillStyle='#6d28d9';
+    ctx.fillText('AB 方向',cAB.x+6,cAB.y-10);ctx.restore();
+    label(project(G.START,cam),'入射光',9,14,eye,'#dc2626');
+    label(project(G.END,cam),'出射光',9,14,eye,'#059669');
+    if(st.step<0||st.step<=1){
+      label(project(G.P0,cam),`i ${G.iDeg.toFixed(1)}°  r ${G.rDeg.toFixed(1)}°`,-88,-27,'B');
+    }
+    [[B,C,Cp,'① BCC′'],[D,C,Cp,'② DCC′'],[B,C,D,'③ BCD'],[B,Cp,D,'斜面 BC′D']].forEach(f=>{
+      const p=V.mul(V.add(V.add(f[0],f[1]),f[2]),1/3);
+      const q=project(p,cam);
+      ctx.save();ctx.font='10.5px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+      ctx.fillStyle=f[3][0]==='斜'?'#0369a1':'#475569';
+      ctx.fillText(f[3],q.x,q.y);ctx.restore();
+    });
+  }
+}
+
+/* ---------- 主循环 ---------- */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(st.play)st.phase+=dt*.28;
+  if(st.autoRotate)st.yaw+=dt*.16;
+  ctx.clearRect(0,0,W,H);
+  if(st.anaglyph){
+    ctx.fillStyle='#080808';ctx.fillRect(0,0,W,H);
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    drawScene('L',-0.055);drawScene('R',0.055);
+    ctx.restore();
+    ctx.fillStyle='rgba(255,255,255,.65)';ctx.font='12px sans-serif';
+    ctx.fillText('红蓝立体模式：左眼红片 / 右眼青片（再次点击按钮退出）',14,H-16);
+  }else{
+    const g=ctx.createRadialGradient(W*.5,H*.45,40,W*.5,H*.45,Math.max(W,H)*.85);
+    g.addColorStop(0,'#ffffff');g.addColorStop(1,'#e7edf5');
+    ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    drawScene('B',0);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- 读数与分步 ---------- */
+const fmt=x=>(x>=0?' ':'')+x.toFixed(3);
+function updateReadout(){
+  $('nVal').textContent=G.n.toFixed(2);
+  $('step2').textContent=`折射入玻璃：sin r = sin i / n = ${(sinI/G.n).toFixed(3)}，r ≈ ${G.rDeg.toFixed(1)}°，内部方向 v = (${fmt(G.v[0])}, ${fmt(G.v[1])}, ${fmt(G.v[2])})。`;
+  $('readI').textContent=G.iDeg.toFixed(2)+'°';
+  $('readR').textContent=G.rDeg.toFixed(2)+'°';
+  $('readV').textContent=fmt(G.v[0])+', '+fmt(G.v[1])+', '+fmt(G.v[2]);
+  $('readV3').textContent=fmt(G.v3[0])+', '+fmt(G.v3[1])+', '+fmt(G.v3[2]);
+  $('readErr').textContent=G.err.toExponential(1)+(G.err<1e-10?'  ✓':'  ✗');
+  if(st.step>=0) setStep(st.step);
+}
+function setStep(i){
+  st.step=i;
+  document.querySelectorAll('.step').forEach(el=>el.classList.toggle('active',+el.dataset.i===i));
+  if(i<0){caption.classList.remove('show');stepbar.classList.remove('show');$('btnStep').classList.remove('on');return;}
+  $('btnStep').classList.add('on');stepbar.classList.add('show');
+  $('stepLabel').textContent=`第 ${i+1} / 6 步`;
+  caption.textContent=captions()[i];caption.classList.add('show');
+}
+$('btnStep').addEventListener('click',()=>setStep(st.step<0?0:-1));
+$('btnPrev').addEventListener('click',()=>setStep(st.step<=0?5:st.step-1));
+$('btnNext').addEventListener('click',()=>setStep(st.step>=5?0:st.step+1));
+$('btnAll').addEventListener('click',()=>setStep(-1));
+
+/* ---------- 折射率滑块 ---------- */
+$('nRange').addEventListener('input',e=>{
+  const nv=Math.max(1.35,Math.min(1.95,parseFloat(e.target.value)||1.5));
+  G=makeGeometry(nv); updateReadout();
+  document.querySelectorAll('.preset').forEach(b=>b.classList.toggle('on',Math.abs(+b.dataset.n-nv)<.005));
+});
+document.querySelectorAll('.preset').forEach(b=>b.addEventListener('click',()=>{
+  $('nRange').value=b.dataset.n;
+  $('nRange').dispatchEvent(new Event('input'));
+}));
+
+/* ---------- 交互：旋转 / 缩放 / 键盘 ---------- */
+let drag=false,lx=0,ly=0;
+const pointers=new Map();
+let pinchStart=0,pinchBase=0;
+cvs.addEventListener('pointerdown',e=>{
+  cvs.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===1){drag=true;lx=e.clientX;ly=e.clientY;}
+  else if(pointers.size===2){
+    drag=false;
+    const pts=[...pointers.values()];
+    pinchBase=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)||1;
+    pinchStart=st.dist;
+  }
+});
+cvs.addEventListener('pointermove',e=>{
+  if(!pointers.has(e.pointerId))return;
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size>=2){
+    const pts=[...pointers.values()];
+    const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)||1;
+    st.dist=Math.max(2,Math.min(9,pinchStart*pinchBase/d));
+    return;
+  }
+  if(!drag)return;
+  st.yaw-=(e.clientX-lx)*.006;
+  st.pitch=Math.max(-1.45,Math.min(1.45,st.pitch+(e.clientY-ly)*.006));
+  lx=e.clientX;ly=e.clientY;
+});
+function endPointer(e){
+  pointers.delete(e.pointerId);
+  if(pointers.size===1){const p=[...pointers.values()][0];lx=p.x;ly=p.y;drag=true;}
+  else drag=false;
+}
+cvs.addEventListener('pointerup',endPointer);
+cvs.addEventListener('pointercancel',endPointer);
+cvs.addEventListener('wheel',e=>{
+  e.preventDefault();
+  st.dist=Math.max(2,Math.min(9,st.dist*(1+Math.sign(e.deltaY)*.08)));
+},{passive:false});
+cvs.addEventListener('dblclick',resetView);
+function resetView(){st.yaw=DEF.yaw;st.pitch=DEF.pitch;st.dist=DEF.dist;st.target=DEF.target.slice();}
+
+function togglePlay(){
+  st.play=!st.play;
+  $('btnPlay').classList.toggle('on',st.play);
+  $('btnPlay').textContent=st.play?'暂停光点':'播放光点';
+}
+$('btnPlay').addEventListener('click',togglePlay);
+$('btnPlay').classList.add('on');
+$('btnCube').addEventListener('click',()=>{st.cube=!st.cube;$('btnCube').classList.toggle('on',st.cube);});
+$('btnNormal').addEventListener('click',()=>{st.normal=!st.normal;$('btnNormal').classList.toggle('on',st.normal);});
+$('btnAnaglyph').addEventListener('click',()=>{st.anaglyph=!st.anaglyph;$('btnAnaglyph').classList.toggle('on',st.anaglyph);});
+$('btnSpin').addEventListener('click',()=>{st.autoRotate=!st.autoRotate;$('btnSpin').classList.toggle('on',st.autoRotate);});
+$('btnReset').addEventListener('click',resetView);
+
+let toastTimer=0;
+function flashToast(msg){
+  const el=$('toast');el.textContent=msg;el.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2000);
+}
+$('btnShot').addEventListener('click',()=>{
+  try{
+    const a=document.createElement('a');
+    a.download='立体光路演示.png';
+    a.href=cvs.toDataURL('image/png');
+    a.click(); flashToast('已导出当前画面 PNG');
+  }catch(err){flashToast('导出失败：'+err.message);}
+});
+
+document.addEventListener('keydown',e=>{
+  if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))return;
+  const k=e.key;
+  if(k===' '){e.preventDefault();togglePlay();}
+  else if(k==='ArrowLeft'||k==='a'||k==='A')st.yaw-=.08;
+  else if(k==='ArrowRight'||k==='d'||k==='D')st.yaw+=.08;
+  else if(k==='ArrowUp'||k==='w'||k==='W')st.pitch=Math.max(-1.45,st.pitch-.06);
+  else if(k==='ArrowDown'||k==='s'||k==='S')st.pitch=Math.min(1.45,st.pitch+.06);
+  else if(k==='+'||k==='=')st.dist=Math.max(2,st.dist-.25);
+  else if(k==='-'||k==='_')st.dist=Math.min(9,st.dist+.25);
+  else if(k>='1'&&k<='6')setStep(+k-1);
+  else if(k==='0')setStep(-1);
+});
+
+updateReadout();
+})();
+</script>
+</body>
+</html>
