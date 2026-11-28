@@ -362,10 +362,10 @@ function badge(p2,text,bg){
   ctx.fillText(text,p2.x,p2.y+.5);ctx.restore();
 }
 function label(p2,text,dx,dy,eye,ink){
-  ctx.save();ctx.font='bold 12px "Microsoft YaHei",sans-serif';
+  ctx.save();ctx.font='bold 13px "Microsoft YaHei",sans-serif';
   const tw=ctx.measureText(text).width;
-  ctx.fillStyle=color('#ffffff',.88,eye);
-  ctx.beginPath();ctx.roundRect(p2.x+dx-4,p2.y+dy-9,tw+8,17,5);ctx.fill();
+  ctx.fillStyle=color('#ffffff',.92,eye);
+  ctx.beginPath();ctx.roundRect(p2.x+dx-5,p2.y+dy-10,tw+10,19,5);ctx.fill();
   ctx.fillStyle=color(ink||'#1e293b',1,eye);ctx.textAlign='left';ctx.textBaseline='middle';
   ctx.fillText(text,p2.x+dx,p2.y+dy);ctx.restore();
 }
@@ -377,10 +377,10 @@ function drawScene(eye,shift){
   if(st.cube){
     cubeEdges.forEach(e=>{
       const a=project(e[0],cam),b=project(e[1],cam);
-      drawLine(a,b,color('#94a3b8',.55,eye),1.1,[5,5]);
+      drawLine(a,b,color('#94a3b8',.38,eye),1.1,[5,5]);
     });
     cubeEdges.forEach(e=>{
-      const a=project(e[0],cam);drawDot(a,2,color('#94a3b8',.65,eye));
+      const a=project(e[0],cam);drawDot(a,2,color('#94a3b8',.5,eye));
     });
   }
   // 四个三角面（按视深排序）
@@ -391,9 +391,9 @@ function drawScene(eye,shift){
   });
   sorted.forEach(f=>{
     const incline=f.kind==='incline';
-    const fill=color(incline?'#7dd3fc':'#cbd5e1',.30,eye);
-    const stroke=color(incline?'#0284c7':'#64748b',incline?.95:.55,eye);
-    drawPolygon(cam,f.pts,fill,stroke,incline?2:1.2);
+    const fill=color(incline?'#7dd3fc':'#cbd5e1',.42,eye);
+    const stroke=color(incline?'#0369a1':'#475569',incline?1:.85,eye);
+    drawPolygon(cam,f.pts,fill,stroke,incline?2.6:1.8);
   });
   // AB 参考方向线
   const a1=project([-1,-1.55,0],cam),a2=project([-1,0.85,0],cam);
@@ -413,9 +413,13 @@ function drawScene(eye,shift){
     const a=project(G.path[i],cam),b=project(G.path[i+1],cam);
     const active=!dim||st.step===i;
     const c=segColors[i];
+    if(active){
+      // 白色衬底：让光路在棱镜面上也能跳出来
+      drawLine(a,b,color('#ffffff',.75,eye),((i===0||i===5)?7.5:6.5),[]);
+    }
     ctx.save();
-    if(active){ctx.shadowBlur=12;ctx.shadowColor=c;}
-    drawLine(a,b,color(c,active?1:.20,eye),active?((i===0||i===5)?3.8:3.2):2,[]);
+    if(active){ctx.shadowBlur=14;ctx.shadowColor=c;}
+    drawLine(a,b,color(c,active?1:.22,eye),active?((i===0||i===5)?4.6:4.0):2.2,[]);
     ctx.restore();
     if(active){
       const mx={x:a.x+(b.x-a.x)*.58,y:a.y+(b.y-a.y)*.58};
@@ -431,7 +435,7 @@ function drawScene(eye,shift){
     arrow(m1,m2,color(c,.95,eye),1.2);
   });
   // 关键点
-  [G.P0,G.P4].forEach(p=>drawDot(project(p,cam),4.2,color('#0f172a',.9,eye)));
+  [G.P0,G.P4].forEach(p=>drawDot(project(p,cam),5.4,color('#0f172a',1,eye)));
   const badgeColors=['#dc2626','#ea580c','#ea580c'];
   [G.P1,G.P2,G.P3].forEach((p,i)=>badge(project(p,cam),String(i+1),badgeColors[i]));
   // 运动光点
@@ -461,9 +465,13 @@ function drawScene(eye,shift){
     [[B,C,Cp,'① BCC′',10,-6],[D,C,Cp,'② DCC′',12,6],[B,C,D,'③ BCD',-16,-8],[B,Cp,D,'斜面 BC′D',-4,16]].forEach(f=>{
       const p=V.mul(V.add(V.add(f[0],f[1]),f[2]),1/3);
       const q=project(p,cam);
-      ctx.save();ctx.font='10.5px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
-      ctx.fillStyle=f[3][0]==='斜'?'#0369a1':'#475569';
-      ctx.fillText(f[3],q.x+(f[4]||0),q.y+(f[5]||0));ctx.restore();
+      ctx.save();ctx.font='bold 12px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+      const tw=ctx.measureText(f[3]).width;
+      ctx.fillStyle='rgba(255,255,255,.85)';
+      ctx.beginPath();ctx.roundRect(q.x+(f[4]||0)-tw/2-4,q.y+(f[5]||0)-9,tw+8,18,5);ctx.fill();
+      ctx.fillStyle=f[3][0]==='斜'?'#0369a1':'#334155';
+      ctx.textBaseline='middle';
+      ctx.fillText(f[3],q.x+(f[4]||0),q.y+(f[5]||0)+.5);ctx.restore();
     });
   }
 }
